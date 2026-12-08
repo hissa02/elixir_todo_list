@@ -39,6 +39,32 @@ defmodule ElixirTodoListWeb.TodoLive do
   end
 
   @impl true
+  def handle_event("toggle_task", %{"id" => id}, socket) do
+    case Integer.parse(id) do
+      {task_id, ""} ->
+        case Repo.get(Task, task_id) do
+          nil ->
+            {:noreply, put_flash(socket, :error, "Tarefa não encontrada.")}
+
+          task ->
+            changeset =
+              Task.changeset(task, %{completed: not task.completed})
+
+            case Repo.update(changeset) do
+              {:ok, updated_task} ->
+                {:noreply, stream_insert(socket, :tasks, updated_task)}
+
+              {:error, _changeset} ->
+                {:noreply, put_flash(socket, :error, "Não foi possível atualizar a tarefa.")}
+            end
+        end
+
+      _ ->
+        {:noreply, put_flash(socket, :error, "Identificador de tarefa inválido.")}
+    end
+  end
+
+  @impl true
   def handle_event("delete_task", %{"id" => id}, socket) do
     case Integer.parse(id) do
       {task_id, ""} ->
@@ -108,15 +134,26 @@ defmodule ElixirTodoListWeb.TodoLive do
             <li
               :for={{dom_id, task} <- @streams.tasks}
               id={dom_id}
-              class="flex justify-between items-center p-3 border-b"
+              class="flex justify-between items-center gap-3 p-3 border-b"
             >
-              <span class={
-                if task.completed,
-                  do: "line-through text-gray-500",
-                  else: "text-gray-900"
-              }>
-                {task.title}
-              </span>
+              <label class="flex items-center gap-3 flex-1 min-w-0">
+                <input
+                  type="checkbox"
+                  checked={task.completed}
+                  phx-click="toggle_task"
+                  phx-value-id={task.id}
+                  aria-label={"Concluir tarefa: #{task.title}"}
+                  class="h-5 w-5 cursor-pointer"
+                />
+
+                <span class={
+                  if task.completed,
+                    do: "line-through text-gray-500",
+                    else: "text-gray-900"
+                }>
+                  {task.title}
+                </span>
+              </label>
 
               <button
                 type="button"
