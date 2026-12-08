@@ -39,6 +39,34 @@ defmodule ElixirTodoListWeb.TodoLive do
   end
 
   @impl true
+  def handle_event("delete_task", %{"id" => id}, socket) do
+    case Integer.parse(id) do
+      {task_id, ""} ->
+        case Repo.get(Task, task_id) do
+          nil ->
+            {:noreply, put_flash(socket, :error, "Tarefa não encontrada.")}
+
+          task ->
+            case Repo.delete(task) do
+              {:ok, deleted_task} ->
+                socket =
+                  socket
+                  |> stream_delete(:tasks, deleted_task)
+                  |> put_flash(:info, "Tarefa excluída com sucesso!")
+
+                {:noreply, socket}
+
+              {:error, _changeset} ->
+                {:noreply, put_flash(socket, :error, "Não foi possível excluir a tarefa.")}
+            end
+        end
+
+      _ ->
+        {:noreply, put_flash(socket, :error, "Identificador de tarefa inválido.")}
+    end
+  end
+
+  @impl true
   def render(assigns) do
     ~H"""
     <Layouts.app flash={@flash}>
@@ -89,6 +117,15 @@ defmodule ElixirTodoListWeb.TodoLive do
               }>
                 {task.title}
               </span>
+
+              <button
+                type="button"
+                phx-click="delete_task"
+                phx-value-id={task.id}
+                class="px-3 py-1 bg-red-500 text-white rounded hover:bg-red-600"
+              >
+                Excluir
+              </button>
             </li>
           </ul>
         </div>
